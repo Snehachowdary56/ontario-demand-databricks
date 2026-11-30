@@ -1,0 +1,25 @@
+# Databricks Asset Bundle: deploys the daily refresh job (optional; the job can also be created in the UI, see docs/user_guide.md)
+bundle:
+  name: ontario-demand
+
+resources:
+  jobs:
+    daily_demand_refresh:
+      name: Ontario demand daily refresh
+      schedule:
+        quartz_cron_expression: "0 30 7 * * ?"   # 07:30 every day
+        timezone_id: America/Toronto
+      tasks:
+        - task_key: ingest_clean
+          notebook_task: { notebook_path: ./notebooks/01_ingest_clean.py }
+        - task_key: forecast
+          depends_on: [{ task_key: ingest_clean }]
+          notebook_task: { notebook_path: ./notebooks/02_forecast.py }
+        - task_key: reporting
+          depends_on: [{ task_key: forecast }]
+          notebook_task: { notebook_path: ./notebooks/03_reporting.py }
+
+targets:
+  dev:
+    mode: development
+    default: true
