@@ -12,6 +12,14 @@ from Ontario's grid operator (IESO) and has 4 parts:
 
 A daily scheduled job refreshes everything.
 
+## Dashboard (Databricks)
+
+![Forecast vs actual, last 14 days of the 2025 back-test](docs/img/dashboard_forecast_vs_actual.png)
+![Monthly energy, Jan 2023 to Nov 2026](docs/img/dashboard_monthly.png)
+
+Screenshots from the published Databricks dashboard. The assistant in `04_assistant` ran on the Databricks-hosted
+**Llama 3.3 70B** endpoint, which chose the correct approved tool for each sample question and refused the out-of-scope one.
+
 ## Why peaks matter
 
 Large Ontario electricity users pay part of their costs based on demand during the province's peak hours. Knowing
