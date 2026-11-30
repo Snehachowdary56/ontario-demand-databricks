@@ -17,6 +17,17 @@ T = lambda name: f"{CATALOG}.{SCHEMA}.{name}"
 
 # COMMAND ----------
 
+# Refresh the current year's file from IESO so the daily job always has the latest hours (older years don't change)
+import urllib.request
+year = datetime.now(timezone.utc).year
+try:
+    urllib.request.urlretrieve(f"https://reports-public.ieso.ca/public/Demand/PUB_Demand_{year}.csv", f"{RAW}/PUB_Demand_{year}.csv")
+    print(f"refreshed PUB_Demand_{year}.csv from IESO")
+except Exception as e:
+    print(f"could not refresh from IESO ({type(e).__name__}); using the files already in the volume")
+
+# COMMAND ----------
+
 files = sorted(p for p in glob.glob(f"{RAW}/PUB_Demand_*.csv") if re.search(r"PUB_Demand_\d{4}\.csv$", p))
 assert files, f"No PUB_Demand_YYYY.csv files in {RAW}. Run 00_setup and upload them."
 raw = read_reports(files)
