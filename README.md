@@ -18,7 +18,7 @@ A daily scheduled job refreshes everything.
 ![Monthly energy, Jan 2023 to Nov 2026](docs/img/dashboard_monthly.png)
 
 Screenshots from the published Databricks dashboard. The assistant in `04_assistant` ran on the Databricks-hosted
-**Llama 3.3 70B** endpoint, which chose the correct approved tool for each sample question and refused the out-of-scope one.
+**Llama 3.3 70B** endpoint, which chose the correct approved tool for the sample questions.
 
 ## Why peaks matter
 
