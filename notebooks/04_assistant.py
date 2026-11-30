@@ -9,7 +9,23 @@
 
 import os, sys
 import pandas as pd
-sys.path.append(os.path.abspath("../src"))
+# Databricks' workspace file system sometimes fails a read with "[Errno 5] Input/output error". Copy the code to
+# local disk with retries, then import it from there.
+import os, sys, shutil, time
+def _load_src(src=os.path.abspath("../src"), dst="/tmp/ontario_src"):
+    for attempt in range(6):
+        try:
+            shutil.rmtree(dst, ignore_errors=True)
+            shutil.copytree(src, dst)
+            break
+        except OSError:
+            if attempt == 5:
+                raise
+            time.sleep(2 * (attempt + 1))
+    for name in [m for m in sys.modules if m == "demand" or m.startswith("demand.")]:
+        del sys.modules[name]
+    sys.path.insert(0, dst)
+_load_src()
 from demand.assistant import DemandAssistant
 
 S = "workspace.energy"
