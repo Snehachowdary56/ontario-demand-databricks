@@ -44,7 +44,7 @@ def clean(raw: pd.DataFrame, low_mw: float = 5000, high_mw: float = 35000, max_j
     q["spikes_removed"] = int(spikes.sum())
     df.loc[spikes, "ontario_mw"] = np.nan
 
-    full = pd.date_range(df.index.min(), df.index.max(), freq="h")
+    full = pd.date_range(df.index.min(), df.index.max(), freq="60min")
     q["missing_hours_inserted"] = int(len(full) - len(df))
     df = df.reindex(full)
     q["null_values"] = int(df["ontario_mw"].isna().sum()) - q["missing_hours_inserted"] - q["non_positive_values"] - q["spikes_removed"]

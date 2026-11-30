@@ -77,6 +77,6 @@ def add_features(s: pd.DataFrame) -> pd.DataFrame:
 
 def future_frame(history: pd.DataFrame, day: pd.Timestamp) -> pd.DataFrame:
     """Feature rows for the 24 hours of `day`, built only from history before it."""
-    hours = pd.DataFrame({"ts": pd.date_range(day, periods=24, freq="h"), "ontario_mw": float("nan")})
+    hours = pd.DataFrame({"ts": pd.date_range(day, periods=24, freq="60min"), "ontario_mw": float("nan")})
     both = pd.concat([history[["ts", "ontario_mw"]], hours], ignore_index=True)
     return add_features(both).tail(24).reset_index(drop=True)

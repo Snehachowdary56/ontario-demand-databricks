@@ -9,7 +9,7 @@ from demand.features import ontario_holidays
 
 def series(start="2023-01-01", end="2025-12-31 23:00", seed=0) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
-    ts = pd.date_range(start, end, freq="h")
+    ts = pd.date_range(start, end, freq="60min")
     h, doy, dow = ts.hour.values, ts.dayofyear.values, ts.dayofweek.values
     hol = set().union(*(ontario_holidays(y) for y in range(ts.year.min(), ts.year.max() + 1)))
     daily = 1500 * np.sin((h - 6) / 24 * 2 * np.pi) + 700 * np.exp(-((h - 18) ** 2) / 6)

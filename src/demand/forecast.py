@@ -37,10 +37,11 @@ def backtest(series: pd.DataFrame, test_start: str) -> tuple[pd.DataFrame, dict]
     scores["mae_improvement_vs_best_baseline_pct"] = float(100 * (1 - scores["model"]["mae_mw"] / best_base))
 
     test["day"] = test["ts"].dt.date
-    pk = test.groupby("day").apply(lambda d: pd.Series({
-        "actual_peak_mw": d["ontario_mw"].max(), "forecast_peak_mw": d["forecast_mw"].max(),
-        "actual_peak_hour": int(d.loc[d["ontario_mw"].idxmax(), "hour"]),
-        "forecast_peak_hour": int(d.loc[d["forecast_mw"].idxmax(), "hour"])}), include_groups=False)
+    g = test.groupby("day")
+    ia, ifc = g["ontario_mw"].idxmax(), g["forecast_mw"].idxmax()
+    pk = pd.DataFrame({"actual_peak_mw": g["ontario_mw"].max(), "forecast_peak_mw": g["forecast_mw"].max(),
+                       "actual_peak_hour": test.loc[ia.values, "hour"].values,
+                       "forecast_peak_hour": test.loc[ifc.values, "hour"].values})
     scores["daily_peak"] = {
         "days": int(len(pk)),
         "peak_mae_mw": float((pk["forecast_peak_mw"] - pk["actual_peak_mw"]).abs().mean()),
