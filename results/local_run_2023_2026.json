@@ -1,0 +1,45 @@
+{
+ "quality": {
+  "raw_rows": 34272,
+  "unparseable_rows": 0,
+  "duplicate_hours": 0,
+  "non_positive_values": 0,
+  "spikes_removed": 0,
+  "missing_hours_inserted": 1,
+  "null_values": 0,
+  "values_filled": 1,
+  "values_still_missing": 0,
+  "clean_rows": 34273,
+  "first_hour": "2023-01-01 00:00:00",
+  "last_hour": "2026-11-29 00:00:00",
+  "fixes_total": 1
+ },
+ "backtest": {
+  "train_hours": 17376,
+  "test_hours": 8760,
+  "test_start": "2025-01-01",
+  "test_end": "2025-12-31 23:00:00",
+  "model": {
+   "mae_mw": 577.7878723535168,
+   "mape_pct": 3.372098449716112,
+   "rmse_mw": 811.3345403432381
+  },
+  "baseline_yesterday": {
+   "mae_mw": 758.00399543379,
+   "mape_pct": 4.578754180341995,
+   "rmse_mw": 1030.3536973338762
+  },
+  "baseline_last_week": {
+   "mae_mw": 1197.0493150684931,
+   "mape_pct": 7.045657694650593,
+   "rmse_mw": 1672.9560674093432
+  },
+  "mae_improvement_vs_best_baseline_pct": 23.775088807696743,
+  "daily_peak": {
+   "days": 365,
+   "peak_mae_mw": 728.5029450517407,
+   "peak_mape_pct": 3.7590677537544406,
+   "peak_hour_within_1h_pct": 74.52054794520548
+  }
+ }
+}

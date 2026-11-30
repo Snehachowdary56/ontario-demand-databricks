@@ -53,7 +53,7 @@ def ontario_holidays(year: int) -> set[date]:
 
 
 FEATURES = ["hour", "dow", "month", "doy", "is_holiday", "is_weekend", "lag_24", "lag_48", "lag_168",
-            "mean_24_lag24", "max_24_lag24"]
+            "mean_24_lag24", "max_24_lag24", "last_known"]
 
 
 def add_features(s: pd.DataFrame) -> pd.DataFrame:
@@ -69,6 +69,9 @@ def add_features(s: pd.DataFrame) -> pd.DataFrame:
     df["lag_24"], df["lag_48"], df["lag_168"] = y.shift(24), y.shift(48), y.shift(168)
     df["mean_24_lag24"] = y.shift(24).rolling(24).mean()
     df["max_24_lag24"] = y.shift(24).rolling(24).max()
+    # the most recent value known at forecast time (midnight): yesterday's 23:00 hour, the same for all 24 hours
+    at23 = pd.Series(y.where(df["ts"].dt.hour == 23).values, index=df["ts"].dt.normalize()).dropna()
+    df["last_known"] = (df["ts"].dt.normalize() - pd.Timedelta(days=1)).map(at23[~at23.index.duplicated()])
     return df
 
 

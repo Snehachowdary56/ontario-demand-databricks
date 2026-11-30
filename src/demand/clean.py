@@ -10,11 +10,11 @@ def to_timestamp(df: pd.DataFrame) -> pd.Series:
     return pd.to_datetime(df["date"], errors="coerce") + pd.to_timedelta(pd.to_numeric(df["hour"], errors="coerce") - 1, unit="h")
 
 
-def clean(raw: pd.DataFrame, spike_z: float = 6.0) -> tuple[pd.DataFrame, dict]:
+def clean(raw: pd.DataFrame, low_mw: float = 5000, high_mw: float = 35000, max_jump: float = 3000) -> tuple[pd.DataFrame, dict]:
     """Returns (hourly series, quality report).
 
     Steps: parse times -> drop unparseable rows -> drop duplicate hours (keep the latest file's value) ->
-    mark non-positive or extreme values as missing -> insert missing hours -> fill short gaps by interpolation.
+    mark non-positive, out-of-range or isolated spike values as missing -> insert missing hours -> fill short gaps by interpolation.
     Each output row says whether its value was measured or filled.
     """
     q = {"raw_rows": int(len(raw))}
@@ -34,11 +34,13 @@ def clean(raw: pd.DataFrame, spike_z: float = 6.0) -> tuple[pd.DataFrame, dict]:
     q["non_positive_values"] = int(nonpos.sum())
     df.loc[nonpos, "ontario_mw"] = np.nan
 
-    # spikes: compare with the median of the same hour over the surrounding 2 weeks
-    ref = df["ontario_mw"].groupby(df.index.hour).transform(lambda s: s.rolling(15, center=True, min_periods=5).median())
-    resid = df["ontario_mw"] - ref
-    mad = (resid - resid.median()).abs().median() * 1.4826
-    spikes = resid.abs() > spike_z * mad
+    # Spikes: values outside Ontario's physical range, or a single hour that jumps away from BOTH neighbours by
+    # more than max_jump MW in the same direction. Real ramps stay under ~2,100 MW/hour (2023-2026 data), and
+    # heat waves raise many hours together, so genuine peaks are never removed.
+    y = df["ontario_mw"]
+    up, down = y - y.shift(1), y - y.shift(-1)
+    isolated = ((up > max_jump) & (down > max_jump)) | ((up < -max_jump) & (down < -max_jump))
+    spikes = (y < low_mw) | (y > high_mw) | isolated
     q["spikes_removed"] = int(spikes.sum())
     df.loc[spikes, "ontario_mw"] = np.nan
 

@@ -37,10 +37,18 @@ def test_clean_counts_every_fix(s):
     raw.loc[raw.index[300], "ontario_mw"] = 90000                                # 1 spike
     out, q = clean(raw)
     assert q["duplicate_hours"] == 5 and q["missing_hours_inserted"] == 3
-    assert q["non_positive_values"] == 1 and q["spikes_removed"] >= 1
+    assert q["non_positive_values"] == 1 and q["spikes_removed"] == 1
     assert q["values_still_missing"] == 0 and len(out) == 366 * 24
     assert out["ts"].is_monotonic_increasing and not out["ts"].duplicated().any()
     assert out["is_filled"].sum() == q["values_filled"] >= 5
+
+
+def test_heat_wave_is_not_treated_as_spikes(s):
+    raw = read_report(io.StringIO(ieso_csv(s, 2024)), "a.csv")
+    hot = raw.index[(raw["date"] >= "2024-07-10") & (raw["date"] <= "2024-07-12") & raw["hour"].between(12, 20)]
+    raw.loc[hot, "ontario_mw"] += 4000                                           # 3 days of +4,000 MW afternoons
+    _, q = clean(raw)
+    assert q["spikes_removed"] == 0
 
 
 def test_ontario_holidays_2025():
@@ -55,6 +63,8 @@ def test_features_use_only_past_data(s):
     row = f.iloc[300]
     assert row["lag_24"] == s["ontario_mw"].iloc[276] and row["lag_168"] == s["ontario_mw"].iloc[132]
     assert set(FEATURES) <= set(f.columns)
+    day = f[f["ts"].dt.date == date(2023, 1, 10)]
+    assert (day["last_known"] == s.loc[s["ts"] == "2023-01-09 23:00", "ontario_mw"].item()).all()
 
 
 def test_backtest_beats_baselines(s):

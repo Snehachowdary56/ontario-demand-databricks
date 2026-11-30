@@ -47,7 +47,31 @@ IESO CSVs ──► Volume (raw files)
 
 ## Results
 
-Results from the first run on the real IESO data are added here.
+Data: IESO hourly Ontario demand, 2023-01-01 to 2026-11-29 (**34,272 hourly readings**, 4 files).
+
+**Data quality.** IESO's data is clean: there were 0 duplicates, 0 nulls and 0 out-of-range values. The pipeline
+found **1 missing hour** (2025-05-01, hour ending 1), inserted it and filled it by interpolation, and the row is
+marked `is_filled`.
+
+My first spike rule compared each hour with a 2-week median, and it wrongly flagged **73 real heat-wave hours** as
+errors, which are the peaks this project exists to study. I replaced it with a range check plus an isolated-jump
+check (more than 3,000 MW away from both neighbouring hours; real ramps never exceed 2,066 MW/hour). A test now
+makes sure a 3-day heat wave is never removed.
+
+**Forecast, back-tested on all 8,760 hours of 2025** (trained on 2023-2024 only):
+
+| Method | MAE (MW) | MAPE |
+|---|---|---|
+| **Gradient boosting (this project)** | **578** | **3.4%** |
+| Same hour yesterday | 758 | 4.6% |
+| Same hour last week | 1,197 | 7.0% |
+
+- **24% lower error** than the best baseline.
+- **Daily peak:** 3.8% average error on the peak MW; the peak hour was within 1 hour on **74.5%** of days (272 of 365).
+- **Biggest single improvement:** adding the last value known at forecast time (yesterday 23:00) cut MAE from 703 to 578 MW.
+
+Full numbers: [`results/local_run_2023_2026.json`](results/local_run_2023_2026.json). The same code runs in the
+Databricks notebooks and writes these to `gold_forecast_metrics`.
 
 ## Run it
 
@@ -67,7 +91,7 @@ python -m pytest -q
 notebooks/   00_setup, 01_ingest_clean, 02_forecast, 03_reporting, 04_assistant (Databricks source format)
 src/demand/  ieso.py (parse), clean.py, features.py (holidays, lags), forecast.py (back-test), assistant.py
 sql/         dashboard queries
-tests/       9 tests on synthetic data, run in CI
+tests/       10 tests on synthetic data, run in CI
 databricks.yml  daily job as a Databricks Asset Bundle
 ```
 
