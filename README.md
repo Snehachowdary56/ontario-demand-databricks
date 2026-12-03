@@ -10,7 +10,7 @@ from Ontario's grid operator (IESO) and has 4 parts:
 - **Report.** A dashboard covers peaks, seasonality, when peaks happen, forecast accuracy and data quality.
 - **Ask.** An AI assistant answers plain-English questions using only approved, read-only queries.
 
-A daily scheduled job refreshes everything.
+A daily scheduled job refreshes everything, and **monitoring** checks every run: a critical data quality problem fails the job and emails an alert before the dashboard is refreshed.
 
 ## Dashboard (Databricks)
 
@@ -32,7 +32,7 @@ answers every day.
 IESO CSVs ──► Volume (raw files)
               │  01_ingest_clean
               ▼
-        bronze_demand_raw ──► silver_demand_hourly ──► data_quality_runs
+        bronze_demand_raw ──► silver_demand_hourly ──► data_quality_runs ──► data_quality_alerts
                                    │  02_forecast
                                    ▼
                gold_forecast_backtest, gold_forecast_metrics, gold_demand_forecast
@@ -50,8 +50,23 @@ IESO CSVs ──► Volume (raw files)
 |---|---|
 | Clean | Converts IESO's hour-ending EST times to timestamps, drops duplicate hours, flags non-positive values and spikes (more than 6 robust standard deviations from the same hour's 2-week median), inserts missing hours and fills gaps of up to 6 hours. Every filled value is marked `is_filled`. |
 | Forecast | Gradient-boosted trees on calendar features, Ontario holidays (computed in code) and lags of at least 24 hours, so a forecast made at midnight uses only data available then. It is tested on the last full year it never saw, against "same hour yesterday" and "same hour last week". |
-| Report | 9 SQL queries (`sql/dashboard_queries.sql`) on views created by `03_reporting`. |
+| Monitor | `src/demand/monitor.py` checks each run's quality report against thresholds: freshness (latest hour under 48 hours old), unfilled gaps, file format (unreadable rows), raw row volume vs the previous run (drop over 5%), missing hours and spikes. Every alert is logged to `data_quality_alerts`. Critical alerts fail the job, and the job emails `alert_email` on failure, so later steps never run on bad data. Warnings are logged only. |
+| Report | 10 SQL queries (`sql/dashboard_queries.sql`) on views created by `03_reporting`. |
 | Assistant | 6 read-only tools: daily peak, week peak, monthly summary, busiest days, forecast for a day, and data coverage. An LLM can choose the tool, but every number comes from the tool's result. Unknown tools or malformed LLM output fall back to a rule-based parser, and out-of-scope questions are refused. |
+
+## Monitoring and alerts
+
+| Rule | Severity | Fires when |
+|---|---|---|
+| freshness | critical | the latest clean hour is more than 48 hours old (IESO refresh failed) |
+| unfilled_gaps | critical | a gap longer than 6 hours could not be filled |
+| unparseable_rows | critical | rows have unreadable dates or hours (file format changed) |
+| row_drop | critical | raw rows fell more than 5% compared with the previous run (a file is missing) |
+| missing_hours | warning | more than 6 hours were inserted and filled in one run |
+| spikes | warning | more than 5 isolated spikes were removed |
+
+Deploy the job with an alert address: `databricks bundle deploy --var alert_email=you@example.com`.
+Thresholds are in `DEFAULT_THRESHOLDS` and are covered by 4 unit tests.
 
 ## Results
 

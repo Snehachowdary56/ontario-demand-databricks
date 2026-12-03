@@ -100,3 +100,38 @@ def test_assistant_rejects_bad_llm_output(s):
     assert a2.ask("peak on 2025-01-10").tool == "daily_peak"
     a3 = DemandAssistant(s, llm=lambda p: '{"tool": "daily_peak", "args": {"day": "2025-01-10"}}')
     assert a3.ask("anything").tool == "daily_peak"
+
+
+# ---- monitoring ----
+from datetime import datetime, timezone
+from demand.monitor import check_run, raise_if_critical, to_rows
+
+_OK = {"raw_rows": 1000, "last_hour": "2026-12-02 22:00", "values_still_missing": 0,
+       "missing_hours_inserted": 1, "spikes_removed": 0, "unparseable_rows": 0}
+_NOW = datetime(2026, 12, 3, 12, tzinfo=timezone.utc)
+
+
+def test_healthy_run_has_no_alerts():
+    alerts = check_run(_OK, {"raw_rows": 990}, now=_NOW)
+    assert alerts == []
+    raise_if_critical(alerts)          # does not raise
+
+
+def test_stale_data_is_critical_and_fails_the_job():
+    alerts = check_run({**_OK, "last_hour": "2026-11-28 00:00"}, now=_NOW)
+    assert [a.rule for a in alerts] == ["freshness"] and alerts[0].severity == "critical"
+    with pytest.raises(RuntimeError, match="freshness"):
+        raise_if_critical(alerts)
+
+
+def test_warnings_are_logged_but_do_not_fail():
+    alerts = check_run({**_OK, "missing_hours_inserted": 10, "spikes_removed": 8}, now=_NOW)
+    assert {a.rule for a in alerts} == {"missing_hours", "spikes"}
+    assert all(a.severity == "warning" for a in alerts)
+    raise_if_critical(alerts)
+    assert to_rows(alerts, "2026-12-03T12:00:00")[0]["run_at"] == "2026-12-03T12:00:00"
+
+
+def test_row_drop_and_unfilled_gaps_are_critical():
+    alerts = check_run({**_OK, "raw_rows": 800, "values_still_missing": 12}, {"raw_rows": 1000}, now=_NOW)
+    assert {a.rule for a in alerts if a.severity == "critical"} == {"row_drop", "unfilled_gaps"}

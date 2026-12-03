@@ -2,10 +2,16 @@
 bundle:
   name: ontario-demand
 
+variables:
+  alert_email:
+    description: Email that receives an alert when a data quality check fails the daily job
+
 resources:
   jobs:
     daily_demand_refresh:
       name: Ontario demand daily refresh
+      email_notifications:
+        on_failure: ["${var.alert_email}"]
       schedule:
         quartz_cron_expression: "0 30 7 * * ?"   # 07:30 every day
         timezone_id: America/Toronto

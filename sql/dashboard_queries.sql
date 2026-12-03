@@ -32,3 +32,7 @@ SELECT ts, forecast_mw FROM workspace.energy.gold_demand_forecast ORDER BY ts;
 -- 9. Data quality: fixes per run (table)
 SELECT run_at, raw_rows, clean_rows, duplicate_hours, missing_hours_inserted, spikes_removed, values_filled
 FROM workspace.energy.data_quality_runs ORDER BY run_at DESC;
+
+-- 10. Monitoring: data quality alerts per run (table; critical alerts fail the daily job)
+SELECT run_at, severity, rule, value, threshold, message
+FROM workspace.energy.data_quality_alerts ORDER BY run_at DESC;

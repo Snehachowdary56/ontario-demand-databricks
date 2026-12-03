@@ -26,6 +26,7 @@ def _load_src(src=os.path.abspath("../src"), dst="/tmp/ontario_src"):
 _load_src()
 from demand.ieso import read_reports
 from demand.clean import clean
+from demand.monitor import check_run, to_rows, raise_if_critical
 
 CATALOG, SCHEMA = "workspace", "energy"
 RAW = f"/Volumes/{CATALOG}/{SCHEMA}/raw"
@@ -55,5 +56,26 @@ print(f"{len(files)} files, {len(raw):,} raw rows")
 hourly, quality = clean(raw)
 spark.createDataFrame(hourly).write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(T("silver_demand_hourly"))
 quality.update(run_at=datetime.now(timezone.utc).isoformat(timespec="seconds"), files=len(files))
+# previous run (if any) for the row-volume check
+previous = None
+if spark.catalog.tableExists(T("data_quality_runs")):
+    last = spark.table(T("data_quality_runs")).orderBy("run_at", ascending=False).limit(1).collect()
+    previous = last[0].asDict() if last else None
 spark.createDataFrame([quality]).write.mode("append").option("mergeSchema", "true").saveAsTable(T("data_quality_runs"))
 print(json.dumps(quality, indent=2))
+
+# COMMAND ----------
+
+# MAGIC %md
+# MAGIC Monitoring: check this run against thresholds (freshness, completeness, spikes, file format, row volume).
+# MAGIC Every alert is logged to `data_quality_alerts`. A critical alert fails the job, so Databricks emails the
+# MAGIC job's alert address and the forecast and dashboard are not refreshed from bad data.
+
+# COMMAND ----------
+
+alerts = check_run(quality, previous)
+rows = to_rows(alerts, quality["run_at"])
+if rows:
+    spark.createDataFrame(rows).write.mode("append").option("mergeSchema", "true").saveAsTable(T("data_quality_alerts"))
+print(f"{len(alerts)} alert(s):", *[f"- [{a.severity}] {a.rule}: {a.message}" for a in alerts], sep="\n")
+raise_if_critical(alerts)
